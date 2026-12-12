@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tasker Journal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="grain"></div>
+
+<aside class="side">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" class="leaf"><path d="M6 34C6 14 20 6 34 6c0 16-10 28-28 28Zm0 0L24 16" /></svg>
+    <div><b>Tasker</b><span>journal · est. <i id="est"></i></span></div>
+  </div>
+  <nav>
+    <button data-view="today" class="on">Today</button>
+    <button data-view="tasks">Routines</button>
+    <button data-view="stats">Almanac</button>
+    <button data-view="settings">Settings</button>
+  </nav>
+  <div class="streak card">
+    <small>current streak</small>
+    <div class="big" id="streak"></div>
+    <small id="best"></small>
+  </div>
+  <p class="quote" id="quote"></p>
+</aside>
+
+<main>
+  <!-- TODAY -->
+  <section id="v-today" class="view on">
+    <header class="head">
+      <div>
+        <h1 id="todayTitle"></h1>
+        <p class="sub" id="nudge"></p>
+      </div>
+      <div class="ring" id="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="42" id="ringArc"/></svg><span id="ringPct"></span></div>
+    </header>
+    <div id="nowPlaying" class="card reel hidden"></div>
+    <div id="todayList" class="list"></div>
+  </section>
+
+  <!-- TASKS -->
+  <section id="v-tasks" class="view">
+    <header class="head"><h1>Routines</h1><button class="btn" id="newTask">+ New routine</button></header>
+    <div id="taskList" class="list"></div>
+  </section>
+
+  <!-- STATS -->
+  <section id="v-stats" class="view">
+    <header class="head">
+      <h1>Almanac</h1>
+      <div class="seg" id="period">
+        <button data-p="week" class="on">Week</button><button data-p="month">Month</button><button data-p="year">Year</button>
+      </div>
+    </header>
+    <div class="pager"><button class="ghost" id="prev">‹</button><b id="rangeLabel"></b><button class="ghost" id="next">›</button></div>
+    <div class="grid3" id="kpis"></div>
+    <div class="card"><h3>Time per day</h3><div class="chart" id="chart"></div></div>
+    <div class="grid2">
+      <div class="card"><h3>By tag</h3><div id="byTag"></div></div>
+      <div class="card"><h3>By routine</h3><div id="byTask"></div></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-settings" class="view">
+    <header class="head"><h1>Settings</h1></header>
+    <div class="card form">
+      <label class="row"><input type="checkbox" id="sNotify"> Desktop notifications</label>
+      <label>Remind me about unfinished routines every (minutes)
+        <input type="number" id="sEvery" min="5" step="5"></label>
+      <button class="btn" id="testNotify">Send a test notification</button>
+    </div>
+  </section>
+</main>
+
+<!-- TASK EDITOR -->
+<dialog id="editor">
+  <form method="dialog" class="form" id="taskForm">
+    <h2 id="edTitle">New routine</h2>
+    <label>Name <input name="name" required placeholder="Morning reading"></label>
+    <div class="grid2">
+      <label>Start date <input type="date" name="start" required></label>
+      <label>End date <input type="date" name="end" required></label>
+    </div>
+    <div class="grid2">
+      <label>Daily duration (min) <input type="number" name="daily" min="1" required></label>
+      <label>Time of day <small>(optional, for reminders)</small><input type="time" name="time"></label>
+    </div>
+    <label>Total duration (hours) <small id="totalHint"></small><input type="number" name="total" min="0" step="0.5"></label>
+    <label>Days <small>(leave all off for every day)</small>
+      <div class="days" id="daysPick"></div></label>
+    <label>Tags <small>comma separated</small><input name="tags" placeholder="health, learning" list="tagList"></label>
+    <datalist id="tagList"></datalist>
+    <div class="actions">
+      <button type="button" class="ghost danger" id="delTask">Delete</button>
+      <span></span>
+      <button type="button" class="ghost" id="cancelEd">Cancel</button>
+      <button class="btn" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
