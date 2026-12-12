@@ -24,6 +24,12 @@ ROUTINES = [
     ("Sketchbook", ["craft", "mind"], 30, "", [0, 3, 6], 50, 45, .6),
     ("Guitar", ["music"], 20, "21:00", [2, 4, 6], 30, 150, .7),
 ]
+# check-off routines: name, tags, time, weekdays, days ago, days ahead, reliability
+CHECKS = [
+    ("Drink 2L of water", ["health"], "", [], 90, 90, .8),
+    ("Journal a page", ["mind"], "22:00", [], 60, 120, .7),
+    ("Plan tomorrow", ["craft"], "21:30", [0, 1, 2, 3, 4], 40, 60, .75),
+]
 
 
 def build(seed=7):
@@ -52,10 +58,19 @@ def build(seed=7):
             else:
                 continue
             logs.append({"task": tid, "date": d.isoformat(), "seconds": secs})
+    for j, (name, tags, time, days, ago, ahead, rel) in enumerate(CHECKS):
+        start, end, tid = today - timedelta(days=ago), today + timedelta(days=ahead), f"check{j}"
+        tasks.append({"id": tid, "kind": "check", "name": name, "tags": tags, "start": start.isoformat(),
+                      "end": end.isoformat(), "daily": 0, "time": time, "days": days, "total": 0})
+        for k in range(ago, 0, -1):
+            d = today - timedelta(days=k)
+            if (not days or d.isoweekday() % 7 in days) and (k <= 5 or rnd.random() < rel):
+                logs.append({"task": tid, "date": d.isoformat(), "seconds": 0, "done": True})
+    logs.append({"task": "check0", "date": today.isoformat(), "seconds": 0, "done": True})
     # a recent clean streak so the streak counter shows something
     for k in range(1, 6):
         d = (today - timedelta(days=k)).isoformat()
-        for t in tasks:
+        for t in [t for t in tasks if t.get("kind") != "check"]:
             wd = (today - timedelta(days=k)).isoweekday() % 7
             if t["days"] and wd not in t["days"]:
                 continue
@@ -71,6 +86,9 @@ def build(seed=7):
 
 
 if __name__ == "__main__":
+    if "--export" in sys.argv:  # write demo JSON somewhere (used for README screenshots)
+        Path(sys.argv[sys.argv.index("--export") + 1]).write_text(json.dumps(build()))
+        sys.exit()
     DEMO_HOME.mkdir(exist_ok=True)
     f = DEMO_HOME / "data.json"
     if "--keep" not in sys.argv or not f.exists():
