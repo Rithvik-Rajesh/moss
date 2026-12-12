@@ -26,6 +26,14 @@ python3 -m venv .venv
 This puts **Tasker Journal.app** in `~/Applications`. Find it with Spotlight (⌘ Space → "Tasker"), or drag it to the Dock.
 It runs the code in this folder, so keep the folder where it is. Re-run the script if you move it.
 
+## Demo
+
+```bash
+.venv/bin/python demo.py
+```
+
+Opens the app with ~5 months of generated history (stored in `~/.tasker-journal-demo`, separate from your real data).
+
 ## Where data lives
 
 All routines and tracked time: `~/.tasker-journal/data.json` (plain JSON, easy to back up).
