@@ -82,26 +82,32 @@
 <!-- TASK EDITOR -->
 <dialog id="editor">
   <form method="dialog" class="form" id="taskForm">
-    <h2 id="edTitle">New routine</h2>
-    <label>Name <input name="name" required placeholder="Morning reading"></label>
-    <div class="grid2">
-      <label>Start date <input type="date" name="start" required></label>
-      <label>End date <input type="date" name="end" required></label>
+    <div class="ed-head">
+      <p class="eyebrow" id="edEyebrow">a new seed</p>
+      <h2 id="edTitle">New routine</h2>
     </div>
-    <div class="grid2">
-      <label>Daily duration (min) <input type="number" name="daily" min="1" required></label>
-      <label>Time of day <small>(optional, for reminders)</small><input type="time" name="time"></label>
+    <label class="full"><span class="lbl">Name</span><input name="name" required placeholder="Morning reading"></label>
+    <div class="full">
+      <span class="lbl">Kind</span>
+      <div class="seg kind" id="kindPick">
+        <button type="button" data-k="timer" class="on">⏱ Timed</button><button type="button" data-k="check">✓ Check-off</button>
+      </div>
     </div>
-    <label>Total duration (hours) <small id="totalHint"></small><input type="number" name="total" min="0" step="0.5"></label>
-    <label>Days <small>(leave all off for every day)</small>
-      <div class="days" id="daysPick"></div></label>
-    <label>Tags <small>comma separated</small><input name="tags" placeholder="health, learning" list="tagList"></label>
+    <label><span class="lbl">Start date</span><input type="date" name="start" required></label>
+    <label><span class="lbl">End date</span><input type="date" name="end" required></label>
+    <label class="timed"><span class="lbl">Daily minutes</span><input type="number" name="daily" min="1" placeholder="30"></label>
+    <label class="timed"><span class="lbl">Total hours <em id="totalHint"></em></span><input type="number" name="total" min="0" step="0.5"></label>
+    <label><span class="lbl">Time of day <em>optional</em></span><input type="time" name="time"></label>
+    <label><span class="lbl">Tags <em>comma separated</em></span><input name="tags" placeholder="health, learning" list="tagList"></label>
+    <div class="full">
+      <span class="lbl">Days <em>none selected = every day</em></span>
+      <div class="days" id="daysPick"></div>
+    </div>
     <datalist id="tagList"></datalist>
-    <div class="actions">
+    <div class="actions full">
       <button type="button" class="ghost danger" id="delTask">Delete</button>
-      <span></span>
-      <button type="button" class="ghost" id="cancelEd">Cancel</button>
-      <button class="btn" value="save">Save</button>
+      <div><button type="button" class="ghost" id="cancelEd">Cancel</button>
+      <button class="btn" value="save">Save</button></div>
     </div>
   </form>
 </dialog>

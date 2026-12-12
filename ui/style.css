@@ -306,3 +306,45 @@ dialog h2 { font-size: 28px; font-weight: 500; }
   .cells { grid-template-columns: repeat(2, 1fr); }
   .cell:nth-child(3) { border-left: none; }
 }
+
+/* =========================================================
+   v3 — symmetry pass
+   ========================================================= */
+/* sibling-card margins must not leak into grids (caused staggered KPI / tag cards) */
+.grid2 > .card, .grid3 > .card { margin-top: 0 !important; }
+.grid2, .grid3 { align-items: stretch; }
+.kpi { display: flex; flex-direction: column; justify-content: center; text-align: center; min-height: 128px; }
+.kpi .l { min-height: 1.4em; }
+.grid2 > .card { display: flex; flex-direction: column; }
+.pager { display: grid; grid-template-columns: 40px 260px 40px; justify-items: center; }
+.pager b { text-align: center; }
+.pager .ghost { width: 40px; height: 40px; padding: 0; }
+.head { min-height: 92px; }
+
+/* editor: a strict two-column grid, every label on one line */
+dialog { width: min(620px, 92vw); padding: 34px 36px 30px; }
+#taskForm { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 18px; }
+#taskForm .full, #taskForm .ed-head { grid-column: 1 / -1; }
+.ed-head { text-align: center; margin-bottom: 4px; }
+.ed-head h2 { margin: 0; }
+.form label, #taskForm .full { display: flex; flex-direction: column; gap: 7px; }
+.lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+.lbl em { font-size: 11px; color: var(--ink-soft); opacity: .75; }
+#taskForm input { height: 46px; width: 100%; }
+.seg.kind { display: grid; grid-template-columns: 1fr 1fr; }
+.seg.kind button { padding: 11px; font-size: 15px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.days button { width: 100%; height: 44px; border-radius: 12px; }
+.actions { display: flex !important; flex-direction: row !important; justify-content: space-between; align-items: center; margin-top: 6px; padding-top: 18px; border-top: 1px dashed var(--line); }
+.actions > div { display: flex; gap: 10px; }
+.actions .btn, .actions .ghost { min-width: 110px; }
+#taskForm.is-check .timed { display: none; }
+
+/* check-off tasks */
+.check {
+  width: 54px; height: 54px; border-radius: 16px; border: 2px solid var(--moss);
+  background: var(--paper); cursor: pointer; color: transparent; font-size: 26px; display: grid; place-items: center;
+}
+.check:hover { color: rgba(91,107,58,.4); }
+.task.done .check { background: var(--moss); color: var(--paper); border-color: var(--moss); }
+.clock.word { font-family: var(--serif); font-size: 18px; font-style: italic; color: var(--ink-soft); }
