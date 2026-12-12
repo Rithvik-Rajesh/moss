@@ -7,9 +7,11 @@
 ### A quiet routine tracker for building habits, one day at a time.
 
 Timed routines. Check-off habits. Streaks, tags and almanac reports.<br>
-A native desktop app that stays light on your battery and keeps your data on your machine.
+A native desktop app for **macOS, Windows and Linux** that stays light on your battery and keeps your data on your machine.
 
 ![macOS](https://img.shields.io/badge/macOS-11%2B-5b6b3a?style=flat-square)
+![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-5b6b3a?style=flat-square)
+![Linux](https://img.shields.io/badge/Linux-GTK%20%7C%20Qt-5b6b3a?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.9%2B-8a9a5b?style=flat-square)
 ![Offline](https://img.shields.io/badge/100%25-offline-c9a03d?style=flat-square)
 ![No Electron](https://img.shields.io/badge/no-Electron-b5653a?style=flat-square)
@@ -40,7 +42,7 @@ Organic palette, film-grain texture, typewriter numerals. Built to be a pleasure
 <td width="33%" valign="top">
 
 ### 🔋 Light on power
-Runs in your OS's own WebKit view. No bundled browser, no background servers, no GPU animations while idle.
+Runs in your OS's own web view (WebKit on Mac, Edge WebView2 on Windows). No bundled browser, no background servers, no GPU animations while idle.
 
 </td>
 <td width="33%" valign="top">
@@ -67,7 +69,7 @@ One plain JSON file on your disk. No account, no cloud, no tracking. Back it up 
 | 🔥 **Streaks** | Current and best streak. A day counts when every routine scheduled for it is complete. |
 | 📊 **Almanac** | Week, month and year reports: time per day, % of plan, completion rate, perfect days, breakdowns by tag and by routine. |
 | 🧭 **Pace guidance** | Each routine tells you how many minutes a day you need to reach its total goal before it ends. |
-| 🔔 **Native notifications** | A nudge when a routine's scheduled time passes, regular reminders while things are still open, and a note when you hit your goal. |
+| 🔔 **Native notifications** | macOS Notification Center, Windows toasts or Linux desktop alerts. A nudge when a routine's scheduled time passes, regular reminders while things are still open, and a note when you hit your goal. |
 | 🧮 **Nothing hard-coded** | Every number on screen is calculated from your own history. |
 
 ---
@@ -119,29 +121,62 @@ Tasker Journal's design follows peer-reviewed research on habit formation, much 
 
 ## ✦ Get started
 
-**1. Install as a Mac app** (recommended)
+You'll need **Python 3.9+** ([download](https://www.python.org/downloads/)). Everything else installs itself on the first run.
 
+<table>
+<tr>
+<th width="33%">🍎 macOS</th><th width="33%">🪟 Windows 10 / 11</th><th width="33%">🐧 Linux</th>
+</tr>
+<tr>
+<td valign="top">
+
+**Install as an app**
 ```bash
-git clone <this-repo> && cd Tasker-Journal
 ./build_app.sh
 ```
+Adds **Tasker Journal.app** to `~/Applications`. Open it from Spotlight (`⌘ Space` → *Tasker*) or the Dock.
 
-This installs **Tasker Journal.app** into `~/Applications`. Open it from Spotlight (`⌘ Space` → *Tasker*) or keep it in your Dock.
-The app runs the code in this folder, so keep the folder where it is, or re-run the script after moving it.
-
-**2. Or run it directly**
-
+**Or just run it**
 ```bash
 ./run.sh
 ```
 
-**3. Try it with demo data**
+</td>
+<td valign="top">
+
+**Install as an app**
+
+Double-click **`install_windows.bat`**.
+
+Adds **Tasker Journal** to the Start menu and Desktop. Press `⊞ Win` and type *Tasker*.
+
+**Or just run it**
+
+Double-click **`run.bat`**.
+
+</td>
+<td valign="top">
+
+**Run it**
+```bash
+./run.sh
+```
+pywebview needs GTK or Qt. See [pywebview's install guide](https://pywebview.flowrl.com/guide/installation.html). Notifications use `notify-send`.
+
+</td>
+</tr>
+</table>
+
+> The app runs the code in the folder you downloaded, so keep that folder where it is. If you move it, re-run the installer.
+
+**Try it with demo data**
 
 ```bash
-.venv/bin/python demo.py
+.venv/bin/python demo.py          # macOS / Linux
+.venv\Scripts\python demo.py      # Windows
 ```
 
-This generates about 5 months of realistic history in `~/.tasker-journal-demo`. Your real data is never touched.
+This generates about 5 months of realistic history in a separate demo folder. Your real data is never touched.
 
 ---
 
@@ -153,28 +188,32 @@ ui/index.html   Layout
 ui/style.css    Organic / retro-film theme
 ui/app.js       Timers, streaks, almanac, reminders
 demo.py         Demo data generator
-build_app.sh    Builds the macOS .app bundle + icon
+build_app.sh          macOS: builds the .app bundle + icon
+install_windows.bat   Windows: Start-menu + Desktop shortcuts
+run.sh / run.bat      One-step launchers
 ```
 
 | | |
 |---|---|
-| **Runtime** | Python + [pywebview](https://pywebview.flowrl.com/) using the system WebKit |
+| **Runtime** | Python + [pywebview](https://pywebview.flowrl.com/) using the system web view: WebKit (macOS), Edge WebView2 (Windows), GTK/Qt (Linux) |
 | **Dependencies** | One (`pywebview`) |
-| **Storage** | `~/.tasker-journal/data.json` |
-| **Notifications** | macOS Notification Center via `osascript`, `notify-send` on Linux |
+| **Storage** | `~/.tasker-journal/data.json` (Windows: `%USERPROFILE%\.tasker-journal\data.json`) |
+| **Notifications** | `osascript` on macOS, PowerShell toasts on Windows, `notify-send` on Linux. No extra installs. |
 
 ---
 
 ## ✦ FAQ
 
 **Where is my data?**
-In `~/.tasker-journal/data.json`: plain, readable JSON. Copy it to back up. Only the timer that's currently running is kept separately, in the app's web storage.
+In `~/.tasker-journal/data.json` on Mac/Linux, or `C:\Users\<you>\.tasker-journal\data.json` on Windows: plain, readable JSON. Copy it to back up. Only the timer that's currently running is kept separately, in the app's web storage.
 
 **Does it count time while the app is closed?**
 No. Closing the app saves the running timer's progress. When you reopen it, the timer resumes from there.
 
 **I don't see notifications.**
-Use *Settings → Send a test notification*. The first time, macOS may ask you to allow notifications from *Script Editor*.
+Use *Settings → Send a test notification*.
+- **macOS:** the first time, allow notifications from *Script Editor* in System Settings → Notifications.
+- **Windows:** make sure notifications are on in Settings → System → Notifications, and Focus / Do Not Disturb is off. Toasts appear under *Windows PowerShell*.
 
 **What counts toward a streak?**
 A day counts when every routine scheduled for it is complete. Days with nothing scheduled don't break your streak.
