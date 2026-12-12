@@ -125,6 +125,7 @@ function tick() {
   if (el) {
     $(".clock", el).firstChild.nodeValue = fmtClock(Math.abs(left));
     $(".bar i", el).style.width = Math.min(100, doneToday(t.id) / target(t) * 100) + "%";
+    $(".mins", el).textContent = `${Math.floor(doneToday(t.id) / 60)} / ${t.daily} min`;
   }
   const np = $("#nowPlaying .t");
   if (np) np.textContent = fmtClock(Math.abs(left));
@@ -198,11 +199,27 @@ function renderSide() {
 const PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
 
+function renderStrip() {
+  // last 7 days as frames of a film strip — a visual streak
+  const frames = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = addDays(new Date(), -i), ds = iso(d);
+    const act = db.tasks.filter(t => isActiveOn(t, ds));
+    const met = act.filter(t => dayMet(t, ds)).length;
+    const cls = !act.length ? "rest" : met === act.length ? "full" : met || act.some(t => loggedOn(t.id, ds) || (ds === today() && running(t.id))) ? "part" : "miss";
+    const label = !act.length ? "rest" : `${met}/${act.length}`;
+    frames.push(`<div class="frame ${cls} ${i === 0 ? "now" : ""}" title="${fmtDate(d, { weekday: "long", month: "short", day: "numeric" })}: ${label}">
+      <span class="wd">${fmtDate(d, { weekday: "short" })}</span><span class="dn">${d.getDate()}</span><span class="st">${label}</span></div>`);
+  }
+  $("#strip").innerHTML = frames.join("");
+}
+
 function renderToday() {
   const d = today();
-  $("#todayTitle").textContent = fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" });
+  $("#todayTitle").textContent = fmtDate(new Date(), { weekday: "long" });
+  $("#todayDate").textContent = fmtDate(new Date(), { month: "long", day: "numeric", year: "numeric" });
   const list = db.tasks.filter(t => isActiveOn(t, d))
-    .sort((a, b) => (a.time || "99") .localeCompare(b.time || "99"));
+    .sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
   const done = list.filter(t => dayMet(t, d)).length;
   const started = list.some(t => doneToday(t.id) > 0);
   $("#nudge").textContent = nudge(done, list.length, started, streaks());
@@ -215,6 +232,12 @@ function renderToday() {
   $("#ringArc").style.strokeDashoffset = C * (1 - pct);
   $("#ringPct").textContent = Math.round(pct * 100) + "%";
 
+  const pill = (v, l) => `<div class="pill"><b>${v}</b><span>${l}</span></div>`;
+  $("#todaySum").innerHTML = list.length
+    ? pill(fmtDur(totalT), "planned") + pill(fmtDur(totalD), "done") + pill(fmtDur(Math.max(0, totalT - totalD)), "to go") + pill(`${done}/${list.length}`, "routines")
+    : "";
+  renderStrip();
+
   const np = $("#nowPlaying");
   if (timer && taskById(timer.id)) {
     const t = taskById(timer.id);
@@ -224,49 +247,58 @@ function renderToday() {
   } else np.classList.add("hidden");
 
   if (!list.length) {
-    $("#todayList").innerHTML = `<div class="card empty">No routines today.<br><br><button class="btn" onclick="openEditor()">+ Plant one</button></div>`;
+    $("#todayList").innerHTML = `<div class="card empty"><svg viewBox="0 0 40 40" class="sprout"><path d="M20 36V18M20 22C20 12 12 8 6 8c0 8 6 14 14 14Zm0-4c0-8 6-12 14-12 0 7-5 12-14 12Z"/></svg>
+      <p>Nothing scheduled for today.</p><button class="btn" onclick="openEditor()">+ Plant a routine</button></div>`;
     return;
   }
   const row = t => {
     const left = target(t) - doneToday(t.id), met = left <= 0, on = timer?.id === t.id;
-    const tt = t.total ? `${fmtDur(loggedTotal(t.id))} / ${t.total}h total` : `${fmtDur(loggedTotal(t.id))} so far`;
+    const life = loggedTotal(t.id) + running(t.id);
     return `<div class="card task ${met ? "done" : ""} ${on ? "running" : ""}" data-task="${t.id}">
       <div class="stripe"></div>
-      <div><h4>${esc(t.name)}</h4>
-        <div class="meta">${t.time ? "⏰ " + t.time + " · " : ""}${t.daily} min daily · ${tt}
-          ${(t.tags || []).map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>
-        <div class="bar"><i style="width:${Math.min(100, doneToday(t.id) / target(t) * 100)}%"></i></div></div>
-      <div class="clock">${fmtClock(Math.abs(left))}<small>${met ? (left < 0 ? "extra" : "done ✓") : "remaining"}</small></div>
+      <div class="body">
+        <div class="title-row"><h4>${esc(t.name)}</h4>${t.time ? `<span class="chip">⏰ ${t.time}</span>` : ""}</div>
+        ${t.tags?.length ? `<div class="tags">${t.tags.map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>` : ""}
+        <div class="prog"><div class="bar"><i style="width:${Math.min(100, doneToday(t.id) / target(t) * 100)}%"></i></div>
+          <span class="mins">${Math.floor(doneToday(t.id) / 60)} / ${t.daily} min</span></div>
+        <div class="foot">${t.total ? `${fmtDur(life)} of ${t.total}h overall` : `${fmtDur(life)} tracked overall`}</div>
+      </div>
+      <div class="clock">${fmtClock(Math.abs(left))}<small>${met ? (left < 0 ? "bonus time" : "done ✓") : "remaining"}</small></div>
       <button class="play" onclick="toggle('${t.id}')" title="${on ? "Pause" : "Start"}">${on ? PAUSE : PLAY}</button>
     </div>`;
   };
   const open = list.filter(t => !dayMet(t, d)), closed = list.filter(t => dayMet(t, d));
-  $("#todayList").innerHTML = open.map(row).join("") +
+  $("#todayList").innerHTML = (open.length ? `<p class="section-label">Up next</p>` + open.map(row).join("") : "") +
     (closed.length ? `<p class="section-label">Completed</p>` + closed.map(row).join("") : "");
 }
 
 function renderTasks() {
   const d = today();
-  if (!db.tasks.length) { $("#taskList").innerHTML = `<div class="card empty">No routines yet.</div>`; return; }
+  if (!db.tasks.length) { $("#taskList").innerHTML = `<div class="card empty"><p>No routines yet. Start with one small habit.</p></div>`; return; }
+  const short = s => fmtDate(parse(s), { month: "short", day: "numeric" });
   $("#taskList").innerHTML = [...db.tasks].sort((a, b) => a.name.localeCompare(b.name)).map(t => {
     const sched = activeDaysCount(t, t.start, t.end);
-    const past = t.start <= d ? activeDaysCount(t, t.start, d < t.end ? d : t.end) : 0;
-    const hit = Array.from({ length: Math.max(0, daysBetween(t.start, d < t.end ? d : t.end) + 1) }, (_, i) => iso(addDays(parse(t.start), i)))
+    const last = d < t.end ? d : t.end;
+    const past = t.start <= d ? activeDaysCount(t, t.start, last) : 0;
+    const hit = Array.from({ length: Math.max(0, daysBetween(t.start, last) + 1) }, (_, i) => iso(addDays(parse(t.start), i)))
       .filter(x => isActiveOn(t, x) && dayMet(t, x)).length;
     const goal = (t.total || 0) * 3600, spent = loggedTotal(t.id);
     const remainDays = d <= t.end ? activeDaysCount(t, d > t.start ? d : t.start, t.end) : 0;
     const pace = goal && remainDays ? Math.max(0, goal - spent) / remainDays : 0;
-    const status = d < t.start ? `starts in ${daysBetween(d, t.start)} days` : d > t.end ? "finished" : `${daysBetween(d, t.end)} days left`;
-    return `<div class="card task" onclick="openEditor('${t.id}')" style="cursor:pointer">
-      <div class="stripe"></div>
-      <div><h4>${esc(t.name)}</h4>
-        <div class="meta">${fmtDate(parse(t.start), { month: "short", day: "numeric" })} → ${fmtDate(parse(t.end), { month: "short", day: "numeric", year: "numeric" })}
-          · ${status} · ${t.days?.length ? t.days.map(i => WEEKDAYS[i]).join(" ") : "every day"}
-          ${(t.tags || []).map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>
-        <div class="meta">Hit ${hit} of ${past} days so far · ${sched} days planned${pace ? ` · needs ${fmtDur(pace)}/day to reach ${t.total}h` : ""}</div>
-        <div class="bar"><i style="width:${goal ? Math.min(100, spent / goal * 100) : (sched ? past / sched * 100 : 0)}%"></i></div></div>
-      <div class="clock">${fmtDur(spent)}<small>${goal ? "of " + t.total + "h" : "tracked"}</small></div>
-      <span></span></div>`;
+    const [status, sc] = d < t.start ? [`starts in ${daysBetween(d, t.start)}d`, "soon"] : d > t.end ? ["finished", "over"] : [`${daysBetween(d, t.end)} days left`, "live"];
+    const cell = (l, v, s) => `<div class="cell"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
+    return `<div class="card routine" onclick="openEditor('${t.id}')">
+      <div class="r-head"><div><h4>${esc(t.name)}</h4>
+        ${t.tags?.length ? `<div class="tags">${t.tags.map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>` : ""}</div>
+        <span class="chip ${sc}">${status}</span></div>
+      <div class="cells">
+        ${cell("Season", `${short(t.start)} → ${short(t.end)}`, `${sched} days planned`)}
+        ${cell("Rhythm", `${t.daily} min`, t.days?.length ? t.days.map(i => WEEKDAYS[i]).join(" · ") : "every day")}
+        ${cell("Consistency", past ? Math.round(hit / past * 100) + "%" : "–", `${hit} of ${past} days hit`)}
+        ${cell(goal ? "Pace needed" : "Tracked", goal ? (pace ? fmtDur(pace) + "/day" : "reached 🎉") : fmtDur(spent), goal ? `${fmtDur(spent)} of ${t.total}h` : "no total set")}
+      </div>
+      <div class="bar"><i style="width:${goal ? Math.min(100, spent / goal * 100) : (sched ? past / sched * 100 : 0)}%"></i></div>
+    </div>`;
   }).join("");
 }
 
