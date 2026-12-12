@@ -6,6 +6,12 @@ Organic / botanical palette with a retro film-grain feel.
 ## Run
 
 ```bash
+./run.sh        # first run sets up .venv automatically
+```
+
+Or manually:
+
+```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python app.py
