@@ -23,6 +23,7 @@ const localApi = {
   save_task(t) { const d = this._get(); if (!t.id) { t.id = Math.random().toString(36).slice(2, 12); d.tasks.push(t); } else d.tasks = d.tasks.map(x => x.id === t.id ? t : x); this._set(d); return t; },
   delete_task(id) { const d = this._get(); d.tasks = d.tasks.filter(t => t.id !== id); d.logs = d.logs.filter(l => l.task !== id); this._set(d); return true; },
   add_time(task, date, s) { const d = this._get(); const l = d.logs.find(l => l.task === task && l.date === date); l ? l.seconds += s : d.logs.push({ task, date, seconds: s }); this._set(d); return true; },
+  set_done(task, date, done) { const d = this._get(); d.logs = d.logs.filter(l => !(l.task === task && l.date === date && l.done !== undefined)); if (done) d.logs.push({ task, date, seconds: 0, done: true }); this._set(d); return true; },
   save_settings(s) { const d = this._get(); Object.assign(d.settings, s); this._set(d); return d.settings; },
   notify(title, body) { if ("Notification" in window) Notification.requestPermission().then(p => p === "granted" && new Notification(title, { body })); return true; },
 };
@@ -61,8 +62,22 @@ const loggedOn = (id, date) => db.logs.find(l => l.task === id && l.date === dat
 const loggedTotal = id => db.logs.reduce((a, l) => a + (l.task === id ? l.seconds : 0), 0);
 const running = id => timer?.id === id ? (Date.now() - timer.startedAt) / 1000 : 0;
 const doneToday = id => loggedOn(id, today()) + running(id);
-const target = t => t.daily * 60;
-const dayMet = (t, date) => loggedOn(t.id, date) + (date === today() ? running(t.id) : 0) >= target(t);
+const isCheck = t => t.kind === "check";
+const target = t => isCheck(t) ? 0 : t.daily * 60;
+const checked = (id, date) => db.logs.some(l => l.task === id && l.date === date && l.done);
+const dayMet = (t, date) => isCheck(t) ? checked(t.id, date)
+  : loggedOn(t.id, date) + (date === today() ? running(t.id) : 0) >= target(t);
+/* 0..1 progress for a routine today — lets timed and check-off routines share one ring */
+const frac = t => isCheck(t) ? (checked(t.id, today()) ? 1 : 0) : Math.min(1, doneToday(t.id) / target(t));
+const checkCount = id => db.logs.filter(l => l.task === id && l.done).length;
+
+async function toggleCheck(id) {
+  const on = !checked(id, today());
+  await api.call("set_done", id, today(), on);
+  db.logs = db.logs.filter(l => !(l.task === id && l.date === today() && l.done !== undefined));
+  if (on) db.logs.push({ task: id, date: today(), seconds: 0, done: true });
+  renderToday(); renderSide();
+}
 const taskById = id => db.tasks.find(t => t.id === id);
 
 /* a day "counts" when every routine scheduled that day hit its daily target */
@@ -152,7 +167,7 @@ function checkReminders() {
     if (t.time && hm >= t.time && !notified.has(key) && timer?.id !== t.id) {
       notified.add(key);
       const left = Math.ceil((target(t) - doneToday(t.id)) / 60);
-      notify(`Time for ${t.name}`, `Scheduled at ${t.time} · ${left} min left today.`);
+      notify(`Time for ${t.name}`, isCheck(t) ? `Scheduled at ${t.time} · tick it off when done.` : `Scheduled at ${t.time} · ${left} min left today.`);
     }
   }
   const every = (db.settings.remind_every_min || 60) * 6e4;
@@ -224,9 +239,10 @@ function renderToday() {
   const started = list.some(t => doneToday(t.id) > 0);
   $("#nudge").textContent = nudge(done, list.length, started, streaks());
 
-  const totalT = list.reduce((a, t) => a + target(t), 0);
-  const totalD = list.reduce((a, t) => a + Math.min(target(t), doneToday(t.id)), 0);
-  const pct = totalT ? totalD / totalT : 0;
+  const timed = list.filter(t => !isCheck(t));
+  const totalT = timed.reduce((a, t) => a + target(t), 0);
+  const totalD = timed.reduce((a, t) => a + Math.min(target(t), doneToday(t.id)), 0);
+  const pct = list.length ? list.reduce((a, t) => a + frac(t), 0) / list.length : 0;
   const C = 2 * Math.PI * 42;
   $("#ringArc").style.strokeDasharray = C;
   $("#ringArc").style.strokeDashoffset = C * (1 - pct);
@@ -252,6 +268,20 @@ function renderToday() {
     return;
   }
   const row = t => {
+    if (isCheck(t)) {
+      const met = checked(t.id, d), n = checkCount(t.id);
+      return `<div class="card task ${met ? "done" : ""}" data-task="${t.id}">
+      <div class="stripe"></div>
+      <div class="body">
+        <div class="title-row"><h4>${esc(t.name)}</h4>${t.time ? `<span class="chip">⏰ ${t.time}</span>` : ""}</div>
+        ${t.tags?.length ? `<div class="tags">${t.tags.map(g => `<span class="tag">${esc(g)}</span>`).join("")}</div>` : ""}
+        <div class="prog"><div class="bar"><i style="width:${met ? 100 : 0}%"></i></div><span class="mins">${met ? "1 / 1" : "0 / 1"} check-in</span></div>
+        <div class="foot">${n} check-in${n === 1 ? "" : "s"} overall</div>
+      </div>
+      <div class="clock word">${met ? "done" : "to do"}<small>check-off</small></div>
+      <button class="check" onclick="toggleCheck('${t.id}')" title="${met ? "Undo" : "Mark done"}">✓</button>
+    </div>`;
+    }
     const left = target(t) - doneToday(t.id), met = left <= 0, on = timer?.id === t.id;
     const life = loggedTotal(t.id) + running(t.id);
     return `<div class="card task ${met ? "done" : ""} ${on ? "running" : ""}" data-task="${t.id}">
@@ -293,11 +323,11 @@ function renderTasks() {
         <span class="chip ${sc}">${status}</span></div>
       <div class="cells">
         ${cell("Season", `${short(t.start)} → ${short(t.end)}`, `${sched} days planned`)}
-        ${cell("Rhythm", `${t.daily} min`, t.days?.length ? t.days.map(i => WEEKDAYS[i]).join(" · ") : "every day")}
+        ${cell("Rhythm", isCheck(t) ? "check-off" : `${t.daily} min`, t.days?.length ? t.days.map(i => WEEKDAYS[i]).join(" · ") : "every day")}
         ${cell("Consistency", past ? Math.round(hit / past * 100) + "%" : "–", `${hit} of ${past} days hit`)}
-        ${cell(goal ? "Pace needed" : "Tracked", goal ? (pace ? fmtDur(pace) + "/day" : "reached 🎉") : fmtDur(spent), goal ? `${fmtDur(spent)} of ${t.total}h` : "no total set")}
+        ${isCheck(t) ? cell("Check-ins", String(checkCount(t.id)), `of ${sched} planned`) : cell(goal ? "Pace needed" : "Tracked", goal ? (pace ? fmtDur(pace) + "/day" : "reached 🎉") : fmtDur(spent), goal ? `${fmtDur(spent)} of ${t.total}h` : "no total set")}
       </div>
-      <div class="bar"><i style="width:${goal ? Math.min(100, spent / goal * 100) : (sched ? past / sched * 100 : 0)}%"></i></div>
+      <div class="bar"><i style="width:${isCheck(t) ? (sched ? checkCount(t.id) / sched * 100 : 0) : goal ? Math.min(100, spent / goal * 100) : (sched ? past / sched * 100 : 0)}%"></i></div>
     </div>`;
   }).join("");
 }
@@ -369,7 +399,7 @@ function renderStats() {
     for (const g of tags) byTag[g] = (byTag[g] || 0) + sec;
   }
   const hbars = obj => {
-    const rows = Object.entries(obj).sort((a, b) => b[1] - a[1]);
+    const rows = Object.entries(obj).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
     if (!rows.length) return `<p class="empty">No time logged in this period.</p>`;
     const top = rows[0][1];
     return rows.map(([k, v]) => `<div class="hbar"><div class="top"><b>${esc(k)}</b><span>${fmtDur(v)} · ${Math.round(v / total * 100)}%</span></div>
@@ -380,7 +410,14 @@ function renderStats() {
 }
 
 /* ---------- editor ---------- */
-let editing = null, pickedDays = [];
+let editing = null, pickedDays = [], kind = "timer";
+function setKind(k) {
+  kind = k;
+  $$("#kindPick button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
+  $("#taskForm").classList.toggle("is-check", k === "check");
+  $("#taskForm").daily.required = k === "timer";
+}
+$("#kindPick").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setKind(b.dataset.k); });
 function openEditor(id) {
   const t = id ? taskById(id) : null;
   editing = t;
@@ -397,6 +434,8 @@ function openEditor(id) {
   f.total.value = t?.total || "";
   f.tags.value = (t?.tags || []).join(", ");
   pickedDays = [...(t?.days || [])];
+  setKind(t?.kind || "timer");
+  $("#edEyebrow").textContent = t ? `since ${fmtDate(parse(t.start), { month: "short", day: "numeric" })}` : "a new seed";
   drawDays();
   $("#tagList").innerHTML = [...new Set(db.tasks.flatMap(t => t.tags || []))].map(g => `<option value="${esc(g)}">`).join("");
   hint();
@@ -410,7 +449,7 @@ function hint() {
   if (!f.start.value || !f.end.value || !f.daily.value || f.end.value < f.start.value) { $("#totalHint").textContent = ""; return; }
   const n = activeDaysCount({ start: f.start.value, end: f.end.value, days: pickedDays }, f.start.value, f.end.value);
   const h = Math.round(n * f.daily.value / 60 * 10) / 10;
-  $("#totalHint").textContent = `(${n} days × ${f.daily.value} min = ${h}h — leave blank to use this)`;
+  $("#totalHint").textContent = `auto ${h}h`;
   f.total.placeholder = h;
 }
 
@@ -436,8 +475,8 @@ $("#taskForm").addEventListener("submit", async e => {
   const t = {
     ...(editing || {}),
     name: f.name.value.trim(), start: f.start.value, end: f.end.value,
-    daily: +f.daily.value, time: f.time.value, days: pickedDays,
-    total: f.total.value ? +f.total.value : +f.total.placeholder || 0,
+    kind, daily: kind === "check" ? 0 : +f.daily.value, time: f.time.value, days: pickedDays,
+    total: kind === "check" ? 0 : (f.total.value ? +f.total.value : +f.total.placeholder || 0),
     tags: [...new Set(f.tags.value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean))],
   };
   await api.call("save_task", t);
@@ -467,6 +506,9 @@ let booted = false;
 async function boot() {
   if (booted) { db = await api.call("load"); return render(); } // native bridge arrived late
   booted = true;
+  const q = new URLSearchParams(location.search);
+  if (!window.pywebview && q.get("demo")) // browser preview: ?demo=file.json&view=stats&edit=1
+    localStorage.setItem("tj", await (await fetch(q.get("demo"))).text());
   db = await api.call("load");
   $("#sNotify").checked = db.settings.notify !== false;
   $("#sEvery").value = db.settings.remind_every_min || 60;
@@ -474,6 +516,10 @@ async function boot() {
   const saved = JSON.parse(localStorage.getItem("tj-timer") || "null");
   if (saved && taskById(saved.id)) toggle(saved.id); else localStorage.removeItem("tj-timer");
   render();
+  if (q.get("view")) $(`[data-view="${q.get("view")}"]`)?.click();
+  if (q.get("period")) $(`#period [data-p="${q.get("period")}"]`)?.click();
+  if (q.get("run")) toggle(db.tasks.find(t => !isCheck(t) && !dayMet(t, today()))?.id);
+  if (q.get("edit")) openEditor(q.get("edit") === "new" ? undefined : q.get("edit"));
   checkReminders();
   setInterval(checkReminders, 6e4);
   window.addEventListener("beforeunload", flush);

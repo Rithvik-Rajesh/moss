@@ -78,6 +78,17 @@ class Api:
             _save(data)
             return True
 
+    def set_done(self, task_id, date, done):
+        """Tick / untick a check-off routine for a day."""
+        with _lock:
+            data = _load()
+            data["logs"] = [l for l in data["logs"]
+                            if not (l["task"] == task_id and l["date"] == date and "done" in l)]
+            if done:
+                data["logs"].append({"task": task_id, "date": date, "seconds": 0, "done": True})
+            _save(data)
+            return True
+
     def save_settings(self, settings):
         with _lock:
             data = _load()
