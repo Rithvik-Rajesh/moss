@@ -97,19 +97,35 @@ class Api:
             return data["settings"]
 
     def notify(self, title, message):
-        """Native notification. macOS via osascript, Linux via notify-send."""
+        """Native notification: macOS (osascript), Windows (toast via PowerShell), Linux (notify-send)."""
         system = platform.system()
         try:
             if system == "Darwin":
                 esc = lambda s: str(s).replace("\\", "\\\\").replace('"', '\\"')
                 subprocess.Popen(["osascript", "-e",
                                   f'display notification "{esc(message)}" with title "{esc(title)}" sound name "Glass"'])
+            elif system == "Windows":
+                # Text goes in via environment variables, so no quoting or injection issues.
+                env = dict(os.environ, TJ_TITLE=str(title), TJ_MSG=str(message))
+                subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", _WIN_TOAST],
+                                 env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             elif system == "Linux":
                 subprocess.Popen(["notify-send", str(title), str(message)])
         except OSError:
             return False
         return True
 
+
+# Windows 10/11 toast. Uses PowerShell's registered app id so no installer/registration is needed.
+_WIN_TOAST = r"""
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
+$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
+$n = $t.GetElementsByTagName('text')
+$n.Item(0).AppendChild($t.CreateTextNode($env:TJ_TITLE)) > $null
+$n.Item(1).AppendChild($t.CreateTextNode($env:TJ_MSG)) > $null
+$id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show([Windows.UI.Notifications.ToastNotification]::new($t))
+"""
 
 if __name__ == "__main__":
     webview.create_window(
